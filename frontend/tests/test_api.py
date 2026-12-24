@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
 from index import app  # noqa: E402
 from _vetoproxy import ai, edgar, vetochain  # noqa: E402
+from _vetoproxy.ballot import tidy  # noqa: E402
 from _vetoproxy.filing_text import MAX_CHARS, relevant, to_text  # noqa: E402
 from _vetoproxy.policy_parser import parse_policy  # noqa: E402
 from _vetoproxy.rules_engine import apply_rules  # noqa: E402
@@ -123,8 +124,8 @@ def test_whole_journey_without_any_keys(client):
 
 def test_clear_errors(client):
     assert client.post("/api/compile-policy", data="nonsense").status_code == 400
-    assert client.post("/api/fetch-proxy", json={"ticker": "AAPL"}).status_code == 503
-    assert client.post("/api/fetch-proxy", json={"ticker": "../x"}).status_code == 400
+    assert client.get("/api/fetch-proxy?ticker=AAPL").status_code == 503
+    assert client.get("/api/fetch-proxy?ticker=../x").status_code == 400
     assert client.post("/api/verify-chain", json={"chain": [None, 3]}).get_json()["valid"] is False
 
 
@@ -143,3 +144,35 @@ def test_ai_answer_is_read_safely(client, monkeypatch):
     assert len(client.post("/api/extract-proposals", json={"filing_text": "x"}).get_json()["proposals"]) == 1
     monkeypatch.setattr(ai.requests, "post", lambda *a, **k: Reply("not json"))
     assert client.post("/api/extract-proposals", json={"filing_text": "x"}).status_code == 503
+
+
+def test_board_election_is_counted_once():
+    group = item("board_election", "Election of Directors", description="Elect eight nominated individuals to the Board.")
+    people = [item("board_election", f"Person {i}") for i in range(8)]
+    pay = item("executive_pay", "Pay")
+    assert tidy([group, pay, *people]) == [pay, *people]
+    assert tidy([group, pay, *people[:3]]) == [group, pay]
+    assert tidy([item("board_election", "Election of 12 Directors"), *people]) == [item("board_election", "Election of 12 Directors")]
+    assert tidy(people) == people and tidy([group, pay]) == [group, pay]
+
+
+def test_backup_model_steps_in_at_the_limit(monkeypatch):
+    used = []
+
+    class Reply:
+        text = ""
+
+        def __init__(self, status):
+            self.status_code = status
+
+        def json(self):
+            return {"choices": [{"message": {"content": '{"rules": [{"type": "merger"}]}'}}]}
+
+    def post(url, json, **_):
+        used.append(json["model"])
+        return Reply(429 if len(used) == 1 else 200)
+
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.setattr(ai.requests, "post", post)
+    assert ai.ask("x", "y", "rules") == [{"type": "merger"}]
+    assert used == [ai.DEFAULT_MODEL, ai.BACKUP_MODEL]
