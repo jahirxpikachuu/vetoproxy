@@ -1,89 +1,32 @@
-const BASE_URL = import.meta.env.VITE_API_URL || "";
-
-const handleResponse = async (res) => {
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || `Request failed with status ${res.status}`);
-  }
-  return res.json();
-};
-
-/**
- * Step 1: Compile plain English policy text into structured rules.
- * Returns { compiled_rules: [...], raw_input: "..." }
- */
-export async function compilePolicy(rawPolicyText) {
-  const res = await fetch(`${BASE_URL}/api/compile-policy`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ raw_policy: rawPolicyText }),
-  });
-  return handleResponse(res);
-}
-
-/**
- * Step 2a: Fetch proposals from SEC EDGAR by ticker.
- * Returns { proposals: [...], company: "...", source: "SEC EDGAR" }
- */
-export async function fetchProxyByTicker(ticker) {
-  const res = await fetch(`${BASE_URL}/api/fetch-proxy`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ticker }),
-  });
-  return handleResponse(res);
-}
-
-/**
- * Step 2b: Extract proposals from uploaded PDF or pasted text.
- * Returns { proposals: [...], company: "...", source: "..." }
- */
-export async function extractProposals(payload) {
+// The API lives on the same address as the app (see api/index.py).
+async function call(path, options) {
   let res;
-  if (payload.type === "pdf") {
-    const formData = new FormData();
-    formData.append("file", payload.file);
-    res = await fetch(`${BASE_URL}/api/extract-proposals`, {
-      method: "POST",
-      body: formData,
-    });
-  } else {
-    res = await fetch(`${BASE_URL}/api/extract-proposals`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ filing_text: payload.text }),
-    });
+  try {
+    res = await fetch(path, options);
+  } catch {
+    throw new Error("Could not reach VetoProxy. Check your connection and try again.");
   }
-  return handleResponse(res);
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) {
+    throw new Error(data?.error || "Something went wrong on our side. Try again.");
+  }
+  return data;
 }
 
-/**
- * Step 3: Run the deterministic rules engine and record to VetoChain.
- * Returns { decisions: [...], summary: {...}, chain_length, chain_valid }
- */
-export async function runVote(proposals, rules, company) {
-  const res = await fetch(`${BASE_URL}/api/vote`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ proposals, rules, company }),
-  });
-  return handleResponse(res);
-}
+const post = (path, body) =>
+  call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-/**
- * Audit log — all VetoChain blocks.
- * Returns { blocks: [...], total: N }
- */
-export async function getAuditLog() {
-  const res = await fetch(`${BASE_URL}/api/audit-log`);
-  return handleResponse(res);
-}
+export const getHealth = () => call("/api/health");
+export const compilePolicy = (raw_policy) => post("/api/compile-policy", { raw_policy });
+export const runVote = (payload) => post("/api/vote", payload);
+export const verifyChain = (chain) => post("/api/verify-chain", { chain });
 
-/**
- * Verify the VetoChain hasn't been tampered with.
- * Returns { valid: bool, total_blocks: N, corrupted_blocks: [], message: "..." }
- */
-export async function verifyChain() {
-  const res = await fetch(`${BASE_URL}/api/verify-chain`);
-  return handleResponse(res);
+/** Get the proposals from a sample, a ticker, a PDF or pasted text. */
+export function getProposals({ type, ticker, file, text }) {
+  if (type === "sample") return call("/api/sample");
+  if (type === "ticker") return post("/api/fetch-proxy", { ticker });
+  if (type === "text") return post("/api/extract-proposals", { filing_text: text });
+  const body = new FormData();
+  body.append("file", file);
+  return call("/api/extract-proposals", { method: "POST", body });
 }

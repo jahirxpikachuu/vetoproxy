@@ -1,60 +1,36 @@
-import { createContext, useContext, useReducer } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 const AppStateContext = createContext(null);
+const CHAIN_KEY = "vetoproxy-chain";
 
-const initialState = {
-  currentPolicy: null,
-  currentResults: null,
-  auditBlocks: [],
-  verifyResult: null,
-};
-
-const reducer = (state, action) => {
-  switch (action.type) {
-    case "SET_POLICY":
-      return { ...state, currentPolicy: action.payload };
-    case "SET_RESULTS":
-      return { ...state, currentResults: action.payload };
-    case "SET_AUDIT_BLOCKS":
-      return { ...state, auditBlocks: action.payload };
-    case "SET_VERIFY_RESULT":
-      return { ...state, verifyResult: action.payload };
-    case "CLEAR_ALL":
-      return initialState;
-    default:
-      return state;
+function savedChain() {
+  try {
+    const chain = JSON.parse(localStorage.getItem(CHAIN_KEY));
+    return Array.isArray(chain) ? chain : [];
+  } catch {
+    return [];
   }
-};
+}
 
 export function AppStateProvider({ children }) {
-  const [state, dispatch] = useReducer(reducer, initialState);
+  const [currentPolicy, setPolicy] = useState(null);
+  const [currentResults, setResults] = useState(null);
+  // The audit ledger belongs to this browser. The server keeps no copy.
+  const [chain, setChain] = useState(savedChain);
 
-  const setPolicy = (policy) =>
-    dispatch({ type: "SET_POLICY", payload: policy });
-  const setResults = (results) =>
-    dispatch({ type: "SET_RESULTS", payload: results });
-  const setAuditBlocks = (blocks) =>
-    dispatch({ type: "SET_AUDIT_BLOCKS", payload: blocks });
-  const setVerifyResult = (result) =>
-    dispatch({ type: "SET_VERIFY_RESULT", payload: result });
-  const clearAll = () => dispatch({ type: "CLEAR_ALL" });
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHAIN_KEY, JSON.stringify(chain));
+    } catch {
+      // Private windows may refuse storage. The ledger then lasts until the tab closes.
+    }
+  }, [chain]);
 
   return (
-    <AppStateContext.Provider
-      value={{
-        ...state,
-        setPolicy,
-        setResults,
-        setAuditBlocks,
-        setVerifyResult,
-        clearAll,
-      }}
-    >
+    <AppStateContext.Provider value={{ currentPolicy, setPolicy, currentResults, setResults, chain, setChain }}>
       {children}
     </AppStateContext.Provider>
   );
 }
 
-export function useAppState() {
-  return useContext(AppStateContext);
-}
+export const useAppState = () => useContext(AppStateContext);

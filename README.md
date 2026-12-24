@@ -1,130 +1,70 @@
 <p align="center">
-  <img src="frontend/public/logo192.png" width="120" alt="VetoProxy Logo" />
+  <img src="frontend/public/logo192.png" width="96" alt="" />
 </p>
 
 <h1 align="center">VetoProxy</h1>
 
 <p align="center">
-  AI-powered proxy voting automation for institutional investors.
+  Write how you want to vote, in plain English. VetoProxy applies it to every item on a company's ballot and explains each decision.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/build-passing-brightgreen" />
-  <img src="https://img.shields.io/badge/python-3.11-blue" />
-  <img src="https://img.shields.io/badge/react-18-61dafb" />
-  <img src="https://img.shields.io/badge/blockchain-SHA--256-indigo" />
-  <img src="https://img.shields.io/badge/llm-Llama%203.3%2070B-orange" />
-  <img src="https://img.shields.io/badge/deployed-live-success" />
+  <a href="https://vetoproxy-weld.vercel.app"><b>Try the demo</b></a>. It has a sample ballot, so you need no account and no file.
 </p>
 
-<p align="center">
-  <a href="https://vetoproxy-weld.vercel.app">Live Demo</a> ·
-  <a href="https://vetoproxy-production-230b.up.railway.app/api/health">API Health</a> ·
-  <a href="https://github.com/jahirxpikachuu/vetoproxy">GitHub</a>
-</p>
+## What it does
 
----
+Shareholders vote on things like executive pay, board members and mergers. Big investors face thousands of these votes a year.
 
-VetoProxy lets institutional investors encode their governance values once in plain English and automatically votes every proxy ballot according to their own rules — with a tamper-evident blockchain audit trail for every single decision.
+1. **Write your rules**, such as "Vote against pay raises above 10%".
+2. **Choose a ballot**: the sample, a US company's ticker, a PDF, or pasted text.
+3. **Read the decisions**: for, against, or "a person should look at this", each with the reason.
+4. **Check the ledger**: every decision is chained to the one before it, so a later edit shows.
 
-## Features
+## AI reads, it never votes
 
-- **Plain English Policy Compiler** — write rules like "Vote NO on executive pay raises above 10%" and the AI converts them into enforceable logic
-- **Live SEC EDGAR Integration** — fetches real DEF 14A proxy filings by ticker symbol in seconds
-- **Deterministic Rules Engine** — zero AI in the voting path, pure Python logic for full auditability
-- **VetoChain Audit Ledger** — every decision recorded as a SHA-256 linked block, tamper-evident and regulator-ready
-- **Three Input Modes** — ticker symbol, PDF upload, or paste raw filing text
-- **CSV Export** — download complete voting decisions for any analysis
-- **Chain Integrity Verification** — cryptographically verify no decisions have been altered
+AI turns text into data in two places: your rules, and the proposals in a filing. The votes come from plain Python in [`rules_engine.py`](frontend/api/_vetoproxy/rules_engine.py), so every decision can be traced to a rule and a fact.
 
-## Quick Start
+If the filing does not state a fact a rule needs, or two rules disagree, the item is flagged for a person. The engine does not guess.
 
-### Backend
-```bash
-cd backend
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-echo "GROQ_API_KEY=your_key_here" > .env
-python3 main.py
-```
+## Limits
 
-### Frontend
+- It suggests votes. It does not send them to anyone.
+- AI can misread a filing. Check the filing before you rely on a result.
+- The ledger lives in your browser. It shows edits, but it is not a public blockchain, and someone could rebuild a whole ledger from scratch.
+- Ticker search covers companies that file a DEF 14A with the US SEC.
+
+## Run it yourself
+
+You need Python 3.10 or newer and Node.js 18 or newer.
+
 ```bash
 cd frontend
+pip install -r requirements.txt
 npm install
-npm run dev
+python api/index.py     # the API, in one terminal
+npm run dev             # the app, in another
 ```
 
-Open `http://localhost:5173`
+Open `http://localhost:5173`. The sample ballot works without any keys.
 
-## How It Works
+| Variable | Needed for |
+|---|---|
+| `GROQ_API_KEY` | AI reading of rules, PDFs, pasted text and SEC filings |
+| `SEC_USER_AGENT` | Ticker search. The SEC asks for a name and contact email, such as `Your Name you@example.com` |
+| `GROQ_MODEL` | Optional. The default is `openai/gpt-oss-120b` |
 
-```
-Write policy in plain English
-        ↓
-AI converts it to structured JSON rules
-        ↓
-Enter ticker / upload PDF / paste filing text
-        ↓
-SEC EDGAR fetches the DEF 14A proxy filing
-        ↓
-AI extracts proposals from the filing
-        ↓
-Python rules engine votes on each proposal (zero AI)
-        ↓
-Decisions recorded to VetoChain (SHA-256)
-        ↓
-Results displayed with full audit trail
-```
+Tests: `pip install pytest && python -m pytest tests`
 
-## Tech Stack
+## How it is built
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | React 18 + Vite + Tailwind CSS |
-| Backend | Python + Flask |
-| AI Engine | Groq API — Llama 3.3 70B |
-| Blockchain | Custom VetoChain (SHA-256) |
-| Data Source | SEC EDGAR public API |
-| Frontend Deploy | Vercel |
-| Backend Deploy | Railway |
-
-## API Reference
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/health` | Health check |
-| `POST` | `/api/compile-policy` | Plain English → JSON rules |
-| `POST` | `/api/fetch-proxy` | Fetch SEC EDGAR filing by ticker |
-| `POST` | `/api/extract-proposals` | Extract proposals from PDF or text |
-| `POST` | `/api/vote` | Run rules engine + record to VetoChain |
-| `GET` | `/api/audit-log` | All VetoChain blocks |
-| `GET` | `/api/verify-chain` | Validate chain integrity |
-
-## Why Deterministic Voting?
-
-AI does not vote. Ever.
-
-The AI engine does two things only: parse plain English rules into structured JSON, and extract proposals from SEC filings. All voting is deterministic Python logic. Regulators and fiduciaries need to explain every vote — *"the AI decided"* is not defensible. *"Rule r2 states vote NO on pay raises above 10%, the filing showed 15%, therefore NO"* is.
-
-## Environment Variables
-
-**Backend** — `backend/.env`
-```
-GROQ_API_KEY=your_groq_api_key
-```
-
-**Frontend** — `frontend/.env.production`
-```
-VITE_API_URL=https://your-railway-url.up.railway.app
-```
+React and Vite for the app, and one Python (Flask) function for the API, both on Vercel. Filings come from SEC EDGAR.
 
 ## Team
 
-Built at **BME HackNight 2026** by **el quattro**
+Built at **BME HackNight 2026** by **el quattro**:
 
 - Rehman Elahi
-- Ahmed Mugeeb Yahya 
+- Ahmed Mugeeb Yahya
 - Ahmed Jahir
 - Tinoda Sam Dangwa

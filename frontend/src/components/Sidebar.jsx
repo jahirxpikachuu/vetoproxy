@@ -1,5 +1,6 @@
-import React from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
+import { getHealth } from '../api'
 
 const NAV_ITEMS = [
   {
@@ -49,25 +50,38 @@ const NAV_ITEMS = [
   },
 ]
 
+const STATUS = {
+  checking: ['bg-gray-500', 'Checking…'],
+  ai: ['bg-green-500', 'AI reader on'],
+  basic: ['bg-yellow-400', 'Sample mode, AI off'],
+  offline: ['bg-red-500', 'Server offline'],
+}
+
 export default function Sidebar() {
+  const [status, setStatus] = useState('checking')
+  useEffect(() => {
+    getHealth().then((h) => setStatus(h.ai ? 'ai' : 'basic')).catch(() => setStatus('offline'))
+  }, [])
+  const [dot, label] = STATUS[status]
+
   return (
-    <aside className="fixed top-0 left-0 w-60 h-screen bg-[#070d1a] border-r border-white/[0.06] flex flex-col z-[100] overflow-y-auto font-mono">
+    <aside className="sticky md:fixed top-0 left-0 w-full md:w-60 md:h-screen bg-[#070d1a] border-b md:border-b-0 md:border-r border-white/[0.06] flex flex-col z-[100] md:overflow-y-auto font-mono">
       {/* Logo */}
-      <div className="px-6 pt-7 pb-5 border-b border-white/[0.06] mb-2">
-        <span className="inline-block text-[10px] font-medium tracking-[0.12em] uppercase text-indigo-500 bg-indigo-500/10 px-2 py-0.5 rounded mb-2.5">
+      <div className="px-4 pt-3 md:px-6 md:pt-7 md:pb-5 md:border-b border-white/[0.06] md:mb-2 flex items-center justify-between md:block">
+        <span className="hidden md:inline-block text-[10px] font-medium tracking-[0.12em] uppercase text-indigo-500 bg-indigo-500/10 px-2 py-0.5 rounded mb-2.5">
           INSTITUTIONAL
         </span>
         <span className="block font-['Anta',sans-serif] text-2xl text-indigo-500 tracking-wide leading-snug">
           VetoProxy
         </span>
-        <span className="block text-[11px] text-gray-700 italic leading-relaxed mt-2 pt-2 border-t border-white/[0.04]">
+        <span className="hidden md:block text-[11px] text-gray-500 italic leading-relaxed mt-2 pt-2 border-t border-white/[0.04]">
           Investment decisions<br />governed by you
         </span>
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 px-3 py-2">
-        <div className="text-[10px] font-medium tracking-[0.12em] uppercase text-gray-700 px-3 pt-2 pb-1 mb-1">
+      <nav aria-label="Steps" className="md:flex-1 px-2 md:px-3 py-2 flex md:block overflow-x-auto">
+        <div className="hidden md:block text-[10px] font-medium tracking-[0.12em] uppercase text-gray-500 px-3 pt-2 pb-1 mb-1">
           Navigation
         </div>
         {NAV_ITEMS.map((item) => (
@@ -75,26 +89,26 @@ export default function Sidebar() {
             key={item.to}
             to={item.to}
             className={({ isActive }) =>
-              `flex items-center gap-2.5 px-3 py-2.5 rounded-md mb-0.5 no-underline text-[13.5px] transition-all duration-150 border-l-[3px] ${
+              `flex flex-1 md:flex-none items-center justify-center md:justify-start gap-2 px-2 md:px-3 py-3 md:py-2.5 rounded-md mb-0.5 no-underline text-[13px] transition-all duration-150 border-l-0 md:border-l-[3px] ${
                 isActive
                   ? 'font-semibold text-gray-50 bg-indigo-500/10 border-indigo-500'
-                  : 'font-normal text-gray-500 hover:text-gray-300 bg-transparent border-transparent'
+                  : 'font-normal text-gray-400 hover:text-gray-200 bg-transparent border-transparent'
               }`
             }
           >
-            <span className="opacity-85 shrink-0">{item.icon}</span>
+            <span className="hidden sm:block opacity-85 shrink-0">{item.icon}</span>
             {item.label}
           </NavLink>
         ))}
       </nav>
 
       {/* Footer */}
-      <div className="px-6 py-4 border-t border-white/[0.06]">
-        <div className="flex items-center gap-2 text-[11px] text-gray-500">
-          <div className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_6px_#22c55e88] shrink-0" />
-          <span>System Online</span>
+      <div className="hidden md:block px-6 py-4 border-t border-white/[0.06]">
+        <div className="flex items-center gap-2 text-[11px] text-gray-400" role="status">
+          <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot}`} />
+          <span>{label}</span>
         </div>
-        <div className="mt-2 text-[10px] text-gray-800">v0.1.0-alpha</div>
+        <a className="block mt-2 text-[11px] text-gray-500" href="https://github.com/jahirxpikachuu/vetoproxy">Code on GitHub</a>
       </div>
     </aside>
   )
