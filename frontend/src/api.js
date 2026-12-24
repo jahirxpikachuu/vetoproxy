@@ -24,7 +24,7 @@ export const verifyChain = (chain) => post("/api/verify-chain", { chain });
 /** Get the proposals from a sample, a ticker, a PDF or pasted text. */
 export function getProposals({ type, ticker, file, text }) {
   if (type === "sample") return call("/api/sample");
-  if (type === "ticker") return post("/api/fetch-proxy", { ticker });
+  if (type === "ticker") return call(`/api/fetch-proxy?ticker=${encodeURIComponent(ticker)}`);
   if (type === "text") return post("/api/extract-proposals", { filing_text: text });
   const body = new FormData();
   body.append("file", file);

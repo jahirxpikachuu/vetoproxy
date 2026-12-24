@@ -7,6 +7,7 @@ import requests
 
 URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
+BACKUP_MODEL = "openai/gpt-oss-20b"  # has its own free limit
 
 
 class AIUnavailableError(Exception):
@@ -21,9 +22,26 @@ def ask(instructions, text, key):
     """Send text to the model and return the list stored under `key`."""
     if not configured():
         raise AIUnavailableError("The AI reader is not set up on this server.")
+    main = os.environ.get("GROQ_MODEL", DEFAULT_MODEL)
+    response = _send(main, instructions, text)
+    if response.status_code == 429 and main != BACKUP_MODEL:
+        response = _send(BACKUP_MODEL, instructions, text)
+    if response.status_code == 429:
+        raise AIUnavailableError("The free AI limit is used up for now. Try again in a minute, or use the sample.")
+    if response.status_code != 200:
+        print("Groq error", response.status_code, response.text[:300])
+        raise AIUnavailableError("The AI reader is not working right now.")
     try:
-        response = requests.post(URL, timeout=45, headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY'].strip()}"}, json={
-            "model": os.environ.get("GROQ_MODEL", DEFAULT_MODEL),
+        items = json.loads(response.json()["choices"][0]["message"]["content"])[key]
+    except (KeyError, IndexError, TypeError, ValueError) as error:
+        raise AIUnavailableError("The AI reader gave an unreadable answer. Try again.") from error
+    return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+
+
+def _send(model, instructions, text):
+    try:
+        return requests.post(URL, timeout=45, headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY'].strip()}"}, json={
+            "model": model,
             "temperature": 0.1,
             "max_completion_tokens": 3000,
             "response_format": {"type": "json_object"},
@@ -34,16 +52,6 @@ def ask(instructions, text, key):
         })
     except requests.RequestException as error:
         raise AIUnavailableError("The AI reader did not answer. Try again.") from error
-    if response.status_code == 429:
-        raise AIUnavailableError("The free AI limit is used up for now. Try again in a minute.")
-    if response.status_code != 200:
-        print("Groq error", response.status_code, response.text[:300])
-        raise AIUnavailableError("The AI reader is not working right now.")
-    try:
-        items = json.loads(response.json()["choices"][0]["message"]["content"])[key]
-    except (KeyError, IndexError, TypeError, ValueError) as error:
-        raise AIUnavailableError("The AI reader gave an unreadable answer. Try again.") from error
-    return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
 
 
 POLICY = """Convert the investor's voting rules into JSON: {"rules": [...]}. One object per rule, with exactly:
@@ -55,7 +63,9 @@ POLICY = """Convert the investor's voting rules into JSON: {"rules": [...]}. One
 - "operator": "above" or "below" if there is a threshold, else null
 Do not add rules the investor did not write."""
 
-PROPOSALS = """Extract the voting proposals from a company's proxy filing as JSON: {"proposals": [...]}. One object per proposal, and one per director nominee, with exactly:
+PROPOSALS = """Extract the voting proposals from a company's proxy filing as JSON: {"proposals": [...]}. One object per item on the ballot.
+For a board election: if the text names every nominee, give one object per nominee. Otherwise give one object titled "Elect N directors". Never both.
+Each object has exactly:
 - "title": short name
 - "type": executive_pay, board_election, climate, esg, merger, auditor, or other
 - "description": one sentence

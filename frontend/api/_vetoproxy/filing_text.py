@@ -34,4 +34,8 @@ def relevant(text):
         end = stop
     if len(parts) == 1:
         return text[:MAX_CHARS]
+    independence = re.search(r"(?i)determined that .{0,600}?\bindependent\b", text[end:])
+    if independence:
+        start = end + independence.start()
+        parts.append(text[start:start + 900])
     return " ... ".join(parts)

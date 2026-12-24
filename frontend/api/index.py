@@ -9,6 +9,7 @@ from flask import Flask, jsonify, request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from _vetoproxy import ai, vetochain  # noqa: E402
+from _vetoproxy.ballot import tidy  # noqa: E402
 from _vetoproxy.edgar import EdgarUnavailableError, FilingNotFoundError, fetch_proxy_filing  # noqa: E402
 from _vetoproxy.filing_text import relevant, to_text  # noqa: E402
 from _vetoproxy.policy_parser import parse_policy  # noqa: E402
@@ -76,7 +77,7 @@ def compile_policy():
 
 
 def read_proposals(text):
-    return ai.ask(ai.PROPOSALS, relevant(text), "proposals")[:MAX_ITEMS]
+    return tidy(ai.ask(ai.PROPOSALS, relevant(text), "proposals"))[:MAX_ITEMS]
 
 
 @app.get("/api/sample")
@@ -84,9 +85,9 @@ def sample():
     return jsonify(SAMPLE)
 
 
-@app.post("/api/fetch-proxy")
+@app.get("/api/fetch-proxy")
 def fetch_proxy():
-    ticker = str(body().get("ticker") or "").strip().upper()
+    ticker = str(request.args.get("ticker") or "").strip().upper()
     if not ticker or len(ticker) > 10 or not ticker.replace(".", "").replace("-", "").isalnum():
         return fail("Enter a ticker such as AAPL.", 400)
     if not ai.configured():
@@ -95,7 +96,10 @@ def fetch_proxy():
     proposals = read_proposals(to_text(filing["html"]))
     if not proposals:
         return fail("No proposals found in that filing.", 422)
-    return jsonify({"proposals": proposals, "company": filing["company"], "source": "SEC EDGAR", "url": filing["url"], "filed": filing["filed"]})
+    reply = jsonify({"proposals": proposals, "company": filing["company"], "source": "SEC EDGAR", "url": filing["url"], "filed": filing["filed"]})
+    # Vercel keeps the answer for a day, so popular companies do not use up the free AI limit.
+    reply.headers["Cache-Control"] = "public, max-age=0, s-maxage=86400"
+    return reply
 
 
 @app.post("/api/extract-proposals")
