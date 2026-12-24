@@ -113,9 +113,9 @@ def test_whole_journey_without_any_keys(client):
     assert rules["engine"] == "built-in"
     sample = client.get("/api/sample").get_json()
     first = client.post("/api/vote", json={**sample, "rules": rules["compiled_rules"]}).get_json()
-    assert [d["vote"] for d in first["decisions"]] == ["NO", "YES", "YES", "NO", "YES", "REVIEW"]
+    assert [d["vote"] for d in first["decisions"]] == ["NO", "YES", "YES", "NO", "YES", "REVIEW", "REVIEW"]
     again = client.post("/api/vote", json={**sample, "rules": rules["compiled_rules"], "chain": first["chain"]}).get_json()
-    assert len(again["chain"]) == 13
+    assert len(again["chain"]) == 15
     assert client.post("/api/verify-chain", json={"chain": again["chain"]}).get_json()["valid"]
     again["chain"][2]["data"]["vote"] = "NO"
     assert client.post("/api/verify-chain", json={"chain": again["chain"]}).get_json()["corrupted_blocks"] == [2]
@@ -176,3 +176,18 @@ def test_backup_model_steps_in_at_the_limit(monkeypatch):
     monkeypatch.setattr(ai.requests, "post", post)
     assert ai.ask("x", "y", "rules") == [{"type": "merger"}]
     assert used == [ai.DEFAULT_MODEL, ai.BACKUP_MODEL]
+
+
+def test_example_rules_show_every_kind_of_decision(client):
+    text = "Support independent directors.\nApprove the auditor.\nSupport climate disclosure.\nVote against executive pay raises above 10%."
+    policy = client.post("/api/compile-policy", json={"raw_policy": text}).get_json()
+    assert policy["skipped"] == []
+    voted = client.post("/api/vote", json={**client.get("/api/sample").get_json(), "rules": policy["compiled_rules"]}).get_json()
+    assert [d["vote"] for d in voted["decisions"]] == ["NO", "YES", "YES", "NO", "YES", "YES", "REVIEW"]
+
+
+def test_long_filings_are_marked_as_partly_read(client, monkeypatch):
+    monkeypatch.setattr(ai, "ask", lambda *_: [{"title": "Pay", "type": "executive_pay"}])
+    short = client.post("/api/extract-proposals", json={"filing_text": "Proposal 1: Pay"}).get_json()
+    long = client.post("/api/extract-proposals", json={"filing_text": "Proposal 1: Pay " + "word " * 9000}).get_json()
+    assert (short["partial"], long["partial"]) == (False, True)
