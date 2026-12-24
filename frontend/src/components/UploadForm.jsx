@@ -108,7 +108,7 @@ export default function UploadForm({ onAnalyze, hasPolicy, loadingStep }) {
               <div className="px-6 py-7">
                 <div className="text-gray-50 text-base font-semibold mb-2">Danube Freight Corp.</div>
                 <p className="text-gray-400 text-sm leading-relaxed">
-                  A made-up company with six items on its ballot: two pay raises, two board nominees, a climate report and an auditor.
+                  A made-up company with seven items on its ballot: two pay raises, two board nominees, a climate report, an auditor and a merger.
                 </p>
               </div>
             )}

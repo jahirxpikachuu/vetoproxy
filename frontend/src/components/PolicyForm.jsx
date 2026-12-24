@@ -12,9 +12,10 @@ const TYPE_BADGE = {
   merger:        { className: 'bg-red-500/15 text-red-400',       label: 'Merger' },
 }
 
-const EXAMPLE = `Vote against executive pay raises above 10%.
-Vote against board members serving on more than 4 boards.
-Support shareholder proposals related to climate disclosure.`
+const EXAMPLE = `Support independent directors.
+Approve the auditor.
+Support climate disclosure.
+Vote against executive pay raises above 10%.`
 
 function PulseDot() {
   return (

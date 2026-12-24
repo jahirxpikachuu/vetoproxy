@@ -26,6 +26,7 @@ export default function Upload() {
         source: filing.source,
         url: filing.url,
         filed: filing.filed,
+        partial: !!filing.partial,
         ticker: payload.type === "ticker" ? payload.ticker : filing.source,
         votes: voted.decisions.map((d, i) => ({
           id: i,

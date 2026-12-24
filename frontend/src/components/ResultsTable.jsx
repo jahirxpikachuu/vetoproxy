@@ -23,7 +23,7 @@ const th = 'px-3.5 py-2.5 text-left text-xs font-semibold text-gray-400 border-b
 const td = 'px-3.5 py-3.5 text-sm align-top border-b border-white/[0.06]'
 
 export default function ResultsTable({ results, onDownloadCSV }) {
-  const { votes, company, source, url, filed } = results
+  const { votes, company, source, url, filed, partial } = results
   const count = (decision) => votes.filter((v) => v.decision === decision).length
 
   return (
@@ -45,6 +45,13 @@ export default function ResultsTable({ results, onDownloadCSV }) {
           Download CSV
         </button>
       </div>
+
+      {partial && (
+        <p role="note" className="mb-4 bg-yellow-400/[0.08] border border-yellow-400/30 rounded-md px-4 py-3 text-sm text-yellow-300 leading-relaxed">
+          This filing is too long for the free AI to read in full, so some items may be missing. Compare the list with the{' '}
+          {url ? <a className="underline" href={url} target="_blank" rel="noopener noreferrer">original filing</a> : 'original filing'} before you rely on it.
+        </p>
+      )}
 
       <div className="bg-gray-900 border border-gray-800 rounded-lg overflow-x-auto" tabIndex={0} role="region" aria-label="Voting decisions">
         <table className="w-full border-collapse min-w-[760px]">

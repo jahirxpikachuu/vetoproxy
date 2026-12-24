@@ -77,7 +77,9 @@ def compile_policy():
 
 
 def read_proposals(text):
-    return tidy(ai.ask(ai.PROPOSALS, relevant(text), "proposals"))[:MAX_ITEMS]
+    """Returns the proposals, and whether the filing was too long to read in full."""
+    excerpt = relevant(text)
+    return tidy(ai.ask(ai.PROPOSALS, excerpt, "proposals"))[:MAX_ITEMS], len(excerpt) < len(text)
 
 
 @app.get("/api/sample")
@@ -93,10 +95,10 @@ def fetch_proxy():
     if not ai.configured():
         raise ai.AIUnavailableError("The AI reader is not set up on this server. Try the sample filing.")
     filing = fetch_proxy_filing(ticker)
-    proposals = read_proposals(to_text(filing["html"]))
+    proposals, partial = read_proposals(to_text(filing["html"]))
     if not proposals:
         return fail("No proposals found in that filing.", 422)
-    reply = jsonify({"proposals": proposals, "company": filing["company"], "source": "SEC EDGAR", "url": filing["url"], "filed": filing["filed"]})
+    reply = jsonify({"proposals": proposals, "company": filing["company"], "source": "SEC EDGAR", "url": filing["url"], "filed": filing["filed"], "partial": partial})
     # Vercel keeps the answer for a day, so popular companies do not use up the free AI limit.
     reply.headers["Cache-Control"] = "public, max-age=0, s-maxage=86400"
     return reply
@@ -119,10 +121,10 @@ def extract_proposals():
         text, company, source = str(body().get("filing_text") or ""), "Pasted filing", "Pasted text"
         if not text.strip():
             return fail("Paste some filing text first.", 400)
-    proposals = read_proposals(to_text(text))
+    proposals, partial = read_proposals(to_text(text))
     if not proposals:
         return fail("No proposals found in that text.", 422)
-    return jsonify({"proposals": proposals, "company": company, "source": source})
+    return jsonify({"proposals": proposals, "company": company, "source": source, "partial": partial})
 
 
 @app.post("/api/vote")
