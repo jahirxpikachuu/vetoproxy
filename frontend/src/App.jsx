@@ -10,17 +10,18 @@ export default function App() {
   return (
     <AppStateProvider>
       <BrowserRouter>
-        <div style={{ display: "flex", minHeight: "100vh", background: "#0a0f1e" }}>
+        <div className="min-h-screen bg-[#0a0f1e]">
           <Sidebar />
-          <div style={{ flex: 1, marginLeft: 240, overflowY: "auto", minHeight: "100vh" }}>
+          <main className="px-4 py-6 md:ml-60 md:px-12 md:py-10">
             <Routes>
               <Route path="/" element={<Navigate to="/policy" replace />} />
               <Route path="/policy"  element={<Policy />} />
               <Route path="/upload"  element={<Upload />} />
               <Route path="/results" element={<Results />} />
               <Route path="/audit"   element={<Audit />} />
+              <Route path="*" element={<Navigate to="/policy" replace />} />
             </Routes>
-          </div>
+          </main>
         </div>
       </BrowserRouter>
     </AppStateProvider>
